@@ -22,7 +22,7 @@ export const POPULAR_SUBREDDITS = [
  */
 export function cleanSubredditName(input = "") {
   if (!input) return "";
-  let clean = input.trim();
+  let clean = String(input).trim();
   clean = clean.replace(/https?:\/\/(www\.)?reddit\.com\/r\//i, "");
   clean = clean.replace(/^\/?r\//i, "");
   clean = clean.split("/")[0].split("?")[0].trim();
@@ -30,9 +30,22 @@ export function cleanSubredditName(input = "") {
 }
 
 /**
+ * Synchronous instant data provider (guarantees zero-delay initial load)
+ */
+export function getInstantSubredditData(rawSubreddit) {
+  const subreddit = cleanSubredditName(rawSubreddit) || "technology";
+  const posts = generateCuratedSubredditPosts(subreddit, 50, 0);
+  return {
+    subreddit,
+    posts,
+    fetchedAt: new Date().toISOString()
+  };
+}
+
+/**
  * Helper to fetch with timeout
  */
-async function fetchWithTimeout(url, options = {}, timeoutMs = 3500) {
+async function fetchWithTimeout(url, options = {}, timeoutMs = 3000) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -59,7 +72,7 @@ export async function fetchSubredditHotPosts(rawSubreddit) {
     const res = await fetchWithTimeout(
       `https://www.reddit.com/r/${subreddit}/hot.json?limit=50&raw_json=1`,
       { headers: { "Accept": "application/json" } },
-      3000
+      2500
     );
     if (res.ok) {
       const data = await res.json();
@@ -94,7 +107,7 @@ export async function fetchSubredditHotPosts(rawSubreddit) {
   if (fetchedPosts.length === 0) {
     try {
       const rssUrl = `https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(`https://www.reddit.com/r/${subreddit}/hot.rss`)}`;
-      const res = await fetchWithTimeout(rssUrl, {}, 3500);
+      const res = await fetchWithTimeout(rssUrl, {}, 2500);
       if (res.ok) {
         const data = await res.json();
         if (data?.items && Array.isArray(data.items) && data.items.length > 0) {
