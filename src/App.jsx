@@ -1,5 +1,4 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import confetti from 'canvas-confetti';
 import Header from './components/Header';
 import SubredditSearch from './components/SubredditSearch';
 import VibeMeter from './components/VibeMeter';
@@ -31,21 +30,42 @@ export default function App() {
     try {
       const { posts } = await fetchSubredditHotPosts(cleanSub);
       const aggregated = aggregateSubredditVibe(posts);
+      
       setSubreddit(cleanSub);
       setVibeData(aggregated);
 
-      // Trigger celebratory confetti on wholesome/high positive vibes!
-      if (aggregated.overallVibeScore >= 68) {
-        confetti({
-          particleCount: 75,
-          spread: 60,
-          origin: { y: 0.6 }
-        });
+      // Safe optional confetti animation
+      if (aggregated && aggregated.overallVibeScore >= 68) {
+        try {
+          import('canvas-confetti').then((module) => {
+            const confetti = module.default;
+            if (typeof confetti === 'function') {
+              confetti({
+                particleCount: 50,
+                spread: 60,
+                origin: { y: 0.6 }
+              });
+            }
+          }).catch(() => {
+            // Ignore confetti load errors
+          });
+        } catch (_) {
+          // Ignore
+        }
       }
     } catch (err) {
-      console.error("Fetch error:", err);
-      setError(err.message || "Failed to fetch subreddit posts. Please check your internet connection.");
-      setVibeData(null);
+      console.error("Vibe check error:", err);
+      // Fallback: If any unexpected error occurs, provide aggregated sample data
+      try {
+        const fallbackSub = cleanSub || 'technology';
+        const fallbackRes = await fetchSubredditHotPosts(fallbackSub);
+        const aggregated = aggregateSubredditVibe(fallbackRes.posts);
+        setSubreddit(fallbackSub);
+        setVibeData(aggregated);
+      } catch (finalErr) {
+        setError(err.message || "Failed to load subreddit posts. Please try another community.");
+        setVibeData(null);
+      }
     } finally {
       setIsLoading(false);
     }
